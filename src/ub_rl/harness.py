@@ -40,6 +40,7 @@ import math
 import random
 import subprocess
 import sys
+from time import perf_counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -47,6 +48,7 @@ import numpy as np
 import torch
 
 from . import splits
+from .p12b_eval import EvaluationRecorder, catalogue_order_sha256, write_rows
 from .baselines import CountingChecker
 from .checker import Checker
 from .envs import F0Env, F1Env, F2Env, N_MAX
@@ -236,6 +238,16 @@ def _resolve_eval_contexts(cfg):
 
 
 def _evaluate(cfg, agent, eval_env, kc, outdir, th, log):
+    recorder = EvaluationRecorder(kc)
+    previous = eval_env.kc
+    eval_env.kc = recorder
+    try:
+        return _evaluate_recorded(cfg, agent, eval_env, recorder, outdir, th, log)
+    finally:
+        eval_env.kc = previous
+
+
+def _evaluate_recorded(cfg, agent, eval_env, kc, outdir, th, log):
     """Greedy-policy evaluation on the configured contexts (plan section 2), on its own env so the
     training episode's state survives mid-episode checkpoints: the rollout calls are `eval_calls`.
     The rollout IS the verification (F0/F2: the sampled section's checker call; F1: the accepted
@@ -250,8 +262,13 @@ def _evaluate(cfg, agent, eval_env, kc, outdir, th, log):
         return None
     start = kc.sections
     rows, total_steps = [], 0
+    details = []
+    ids = ([r['id'] for r in splits.read_csv(ROOT / 'data/splits/val.csv')][:len(contexts)]
+           if isinstance(cfg.eval_contexts, str) else [f'toy-{i}' for i in range(len(contexts))])
     beta = cfg.extra["f2"]["beta"] if cfg.entry == "f2_r3" else None
     for idx, ctx in enumerate(contexts):
+        kc.records.clear()
+        tic = perf_counter()
         eval_env.reset(ctx)
         done, last, guard = eval_env.done, None, 0
         while not done:
@@ -292,6 +309,8 @@ def _evaluate(cfg, agent, eval_env, kc, outdir, th, log):
                     repaired = -1  # abstain at the end of C
         rows.append({"index": idx, "output": output, "feasible": int(feasible),
                      "repaired": repaired, "repair_calls": rc, "steps": steps, "calls": calls})
+        details.append(kc.row(idx, ids[idx], output, repaired, calls, rc, steps, perf_counter() - tic))
+    write_rows(outdir / f"eval_details_{th}.csv", details)
     verification_calls = 0  # kept for the record: the F0/F2 sample call and the F1 rollout are the
     # verification (per-design cost = rollout calls + repair calls; F1 N* also reports steps, 3d)
     repair_calls = sum(r["repair_calls"] for r in rows)
@@ -428,11 +447,11 @@ def run(cfg, agent, kc, outdir):
                "unused_calls": unused_calls,
                "n_episodes": n_episodes, "total_calls": kc.sections - run_start}
     log(summary)
-    _write_meta(cfg, outdir, fired, summary, n_episodes)
+    _write_meta(cfg, outdir, fired, summary, n_episodes, kc)
     return summary
 
 
-def _write_meta(cfg, outdir, fired, summary, n_episodes):
+def _write_meta(cfg, outdir, fired, summary, n_episodes, kc):
     """The P7-convention meta (status "complete", commit, SHA-256s); written only when the run
     finished. The runstore CSV API is for baseline results and is not reused here."""
     here = Path(__file__).parent
@@ -454,6 +473,12 @@ def _write_meta(cfg, outdir, fired, summary, n_episodes):
                 ROOT / "data" / "raw" / "UB-secpropsdimsprops-EC3UKNA-UK-10-16-2026.xlsx"),
             "config_sha256": _sha256_text(json.dumps(cfg_dict, sort_keys=True)),
             "budget": cfg.budget, "budget_includes_eval": cfg.budget_includes_eval,
+            "checker_config": kc.cfg.as_dict(),
+            "catalogue_rows": len(kc),
+            "catalogue_set": kc.cat.meta.get('set'),
+            "catalogue_order_sha256": catalogue_order_sha256(kc.cat),
+            "evaluation_source_sha256": {name: sha256_file(here / name) for name in
+                ('checker.py', 'context.py', 'config.py', 'catalogue.py', 'splits.py', 'p12b_eval.py')},
             "eval_repair": cfg.eval_repair,
             "eval_contexts": cfg_dict["eval_contexts"],
             "training_calls": summary["training_calls"], "eval_calls": summary["eval_calls"],
@@ -466,6 +491,10 @@ def _write_meta(cfg, outdir, fired, summary, n_episodes):
         val_file = ROOT / "data" / "splits" / "val.csv"
         meta["eval_split_file"] = "data/splits/val.csv"
         meta["eval_split_sha256"] = sha256_file(val_file)
+    meta['evaluation_artifact_sha256'] = {
+        p.name: sha256_file(p) for th, _ in fired
+        for p in (outdir / f'eval_{th}.csv', outdir / f'eval_details_{th}.csv') if p.is_file()}
+    meta['abstention_split_sha256'] = sha256_file(ROOT / 'data/splits/abstention_contexts.csv')
     with open(outdir / "run_meta.json", "w") as f:
         json.dump(meta, f, indent=2, sort_keys=True)
 

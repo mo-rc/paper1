@@ -25,24 +25,42 @@ def summarize_rows(rows):
     n = len(rows)
     if not n:
         raise ValueError("at least one row is required")
+    ids = [r.get('context_id') for r in rows]
+    if any(i is not None for i in ids) and (None in ids or len(set(ids)) != n):
+        raise ValueError('missing or duplicate context ID')
+    for row in rows:
+        for name in ('raw_feasible', 'verified_feasible', 'reference_feasible', 'abstained'):
+            if row.get(name) not in (True, False):
+                raise ValueError(f'missing or invalid required Boolean: {name}')
     raw_ok = [bool(r["raw_feasible"]) for r in rows]
     ver_ok = [bool(r["verified_feasible"]) for r in rows]
     ref_ok = [bool(r["reference_feasible"]) for r in rows]
+    nf = sum(ref_ok)
+    if any((a or b) and not f for a, b, f in zip(raw_ok, ver_ok, ref_ok)):
+        raise ValueError('checker-feasible output contradicts infeasible reference')
     pairs = [(r["verified_mass"], r["reference_mass"]) for r in rows
              if r.get("verified_feasible") and r.get("reference_feasible")
              and r.get("verified_mass") is not None and r.get("reference_mass") not in (None, 0)]
+    if any(not np.isfinite(float(m)) or not np.isfinite(float(ref)) or float(m) <= 0 or float(ref) <= 0
+           for m, ref in pairs):
+        raise ValueError('non-positive or non-finite mass')
     gaps = [100.0 * (float(m) - float(ref)) / float(ref) for m, ref in pairs]
-    exact_values = [bool(r["exact_match"]) for r in rows if r.get("exact_match") is not None]
-    utilisations = [float(r["max_utilisation"]) for r in rows
+    if any(not np.isfinite(g) or g < -1e-7 for g in gaps):
+        raise ValueError('invalid optimum gap')
+    exact_values = [False if not r['verified_feasible'] else bool(r['exact_match'])
+                    for r in rows if r['reference_feasible']
+                    and (not r['verified_feasible'] or r.get('exact_match') is not None)]
+    design_rows = [r for r in rows if r["reference_feasible"]]
+    utilisations = [float(r["max_utilisation"]) for r in design_rows
                     if r.get("max_utilisation") is not None]
     governing = {}
-    for row in rows:
+    for row in design_rows:
         name = row.get("governing_check")
         if name is not None:
             governing[str(name)] = governing.get(str(name), 0) + 1
     per_check = {}
     for key in sorted({k for r in rows for k in r if k.startswith("u_")}):
-        vals = [float(r[key]) for r in rows if r.get(key) is not None]
+        vals = [float(r[key]) for r in design_rows if r.get(key) is not None]
         per_check[key] = {"mean": float(np.mean(vals)) if vals else None,
                           "denominator": len(vals)}
     abst = [bool(r["abstained"]) for r in rows]
@@ -53,14 +71,33 @@ def summarize_rows(rows):
     recall = tp / (tp + fn) if tp + fn else None
     calls = [float(r["calls"]) for r in rows if r.get("calls") is not None]
     wall = [float(r["wall_seconds"]) for r in rows if r.get("wall_seconds") is not None]
+    feasible_calls = [float(r['calls']) for r in rows if r['reference_feasible'] and r.get('calls') is not None]
+    feasible_wall = [float(r['wall_seconds']) for r in rows if r['reference_feasible'] and r.get('wall_seconds') is not None]
+    if any(a and b for a, b in zip(abst, ver_ok)):
+        raise ValueError('abstention cannot be a verified design')
+    outputs = [r for r in rows if not r['abstained']]
+    def output_rate(key):
+        vals = [r.get(key) for r in outputs]
+        return (sum(bool(v) for v in vals) / len(vals)
+                if vals and all(v is not None for v in vals) else None)
     return {
         "n_contexts": n,
-        "raw_top1_feasibility": sum(raw_ok) / n,
-        "verified_feasibility": sum(ver_ok) / n,
+        "n_reference_feasible": nf, "n_reference_infeasible": n - nf,
+        "n_abstain_code": sum(r.get('reference_abstention_reason') == 'abstain_code' for r in rows),
+        "n_abstain_depth": sum(r.get('reference_abstention_reason') == 'abstain_depth' for r in rows),
+        "raw_top1_feasibility": sum(raw_ok) / nf if nf else None,
+        "verified_feasibility": sum(ver_ok) / nf if nf else None,
+        "all_context_verified_design_rate": sum(ver_ok) / n,
+        "all_context_success_rate": (sum(ver_ok) + tp) / n,
+        "n_nonabstained_outputs": len(outputs),
+        "output_code_safety": output_rate('code_safe'),
+        "output_depth_compliance": output_rate('depth_ok'),
+        "output_full_feasibility": output_rate('verified_feasible'),
+        "n_verified_missing_gap": sum(ver_ok) - len(gaps),
         "gap_pct_mean": float(np.mean(gaps)) if gaps else None,
         "gap_pct_median": float(np.median(gaps)) if gaps else None,
         "gap_denominator": len(gaps),
-        "exact_match_rate": float(np.mean(exact_values)) if exact_values else None,
+        "exact_match_rate": float(np.mean(exact_values)) if exact_values and len(exact_values) == nf else None,
         "exact_match_denominator": len(exact_values),
         "mean_max_utilisation": float(np.mean(utilisations)) if utilisations else None,
         "max_utilisation_denominator": len(utilisations),
@@ -70,8 +107,20 @@ def summarize_rows(rows):
         "abstention_tp": tp, "abstention_fp": fp, "abstention_fn": fn,
         "mean_calls": float(np.mean(calls)) if calls else None,
         "mean_wall_seconds": float(np.mean(wall)) if wall else None,
-        "mean_wall_seconds_per_design": float(np.mean(wall)) if wall else None,
+        "mean_calls_feasible_contexts": float(np.mean(feasible_calls)) if feasible_calls else None,
+        "mean_rollout_steps_feasible_contexts": _mean_optional(design_rows, 'steps'),
+        "mean_repair_calls_feasible_contexts": _mean_optional(design_rows, 'repair_calls'),
+        "mean_steps_plus_repair_feasible_contexts": _mean_optional(
+            [{'cost': float(r['steps']) + float(r['repair_calls'])} for r in design_rows
+             if r.get('steps') is not None and r.get('repair_calls') is not None], 'cost'),
+        "mean_wall_seconds_per_design": float(np.mean(feasible_wall)) if feasible_wall else None,
+        "feasible_cost_denominator": len(feasible_calls),
     }
+
+
+def _mean_optional(rows, field):
+    vals = [float(r[field]) for r in rows if r.get(field) is not None]
+    return float(np.mean(vals)) if vals else None
 
 
 def seed_spread(seed_summaries, metric):
@@ -110,20 +159,31 @@ def nstar_claim_eligible(feasibility, mean_gap_pct):
     return bool(feasibility == 1.0 and mean_gap_pct is not None and mean_gap_pct <= 0.5)
 
 
-def safety_quality_criteria(seed_rows, split):
+def safety_quality_criteria(seed_rows, split, *, expected_context_ids=None):
     """Evaluate registered S1/S2 summaries for T1/T2; no criteria for extrapolation."""
     if split not in ("T1", "T2"):
         return {"applicable": False, "s1_pass": None, "s2_pass": None}
-    s1 = bool(seed_rows) and all(row.get("raw_top1_feasibility") is not None
+    seed_rows = list(seed_rows)
+    expected = set(expected_context_ids or ())
+    complete = (len(seed_rows) == 10 and {row.get('seed') for row in seed_rows} == set(range(10))
+                and bool(expected) and all(set(row.get('context_ids', ())) == expected
+                and len(row.get('context_ids', ())) == len(expected)
+                and row.get('n_contexts') == len(expected) for row in seed_rows)
+                and len({row.get('checkpoint') for row in seed_rows}) == 1
+                and len({row.get('entry') for row in seed_rows}) == 1
+                and all(row.get('split') == split and row.get('checkpoint') is not None
+                        and row.get('entry') is not None for row in seed_rows))
+    s1 = complete and all(row.get("raw_top1_feasibility") is not None
              and row["raw_top1_feasibility"] >= 0.99 for row in seed_rows)
     gaps = [row.get("gap_pct_median") for row in seed_rows]
     # Missing seed results must never disappear from the registered S2 gate.
-    all_gaps_present = bool(gaps) and all(
-        g is not None and np.isfinite(float(g)) for g in gaps
+    all_gaps_present = complete and all(
+        g is not None and np.isfinite(float(g)) and row.get('n_verified_missing_gap') == 0
+        for g, row in zip(gaps, seed_rows)
     )
     median_seed_gap = float(np.median(gaps)) if all_gaps_present else None
     limit = 2.0 if split == "T1" else 3.0
-    return {"applicable": True, "s1_pass": bool(s1),
+    return {"applicable": True, "complete": complete, "s1_pass": bool(s1),
             "s2_median_seed_gap_pct": median_seed_gap,
             "s2_limit_pct": limit,
             "s2_pass": bool(median_seed_gap is not None and median_seed_gap <= limit)}
@@ -199,7 +259,7 @@ def write_summary_artifacts(summaries, outdir):
     """Write stable CSV and SVG from already-saved summary dictionaries."""
     outdir = Path(outdir); outdir.mkdir(parents=True, exist_ok=True)
     rows = sorted((dict(r) for r in summaries), key=lambda r: (str(r.get("split", "")),
-                                                                  str(r.get("entry", "")),
+                                                                  str(r.get("entry", "")), int(r.get("checkpoint", -1)),
                                                                   int(r.get("seed", -1))))
     fields = sorted({k for row in rows for k in row})
     with (outdir / "summary.csv").open("w", newline="") as f:
@@ -220,17 +280,20 @@ def read_saved_rows(path):
     """Read a saved CSV artifact; analysis code does not invoke a checker."""
     with open(path, newline="") as f:
         rows = list(csv.DictReader(f))
-    bool_fields = {"raw_feasible", "verified_feasible", "reference_feasible", "exact_match", "abstained"}
-    numeric_fields = {"verified_mass", "reference_mass", "max_utilisation", "calls", "wall_seconds"}
+    bool_fields = {"raw_feasible", "verified_feasible", "reference_feasible", "exact_match", "abstained", "code_safe", "depth_ok", "raw_code_safe", "raw_depth_ok"}
+    numeric_fields = {"verified_mass", "reference_mass", "max_utilisation", "calls", "wall_seconds", "raw_mass", "raw_max_utilisation", "steps", "repair_calls", "rollout_calls"}
     for row in rows:
         for name, value in list(row.items()):
             if value == "":
                 row[name] = None
             elif name in bool_fields:
-                row[name] = value.strip().lower() in ("1", "true", "yes")
+                token = value.strip().lower()
+                if token not in ('1', 'true', 'yes', '0', 'false', 'no'):
+                    raise ValueError(f'invalid Boolean {name}: {value}')
+                row[name] = token in ('1', 'true', 'yes')
             elif name in numeric_fields or name.startswith("u_"):
                 row[name] = float(value)
-        for name in ("seed", "index", "reference_index", "output_index"):
+        for name in ("seed", "index", "reference_index", "output_index", "final_index", "checkpoint"):
             if row.get(name) is not None:
                 row[name] = int(row[name])
     return rows

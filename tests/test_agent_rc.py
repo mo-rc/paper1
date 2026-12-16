@@ -49,7 +49,10 @@ class _ToyKC:
         indices = np.atleast_1d(np.asarray(indices, dtype=int))
         self.sections += len(indices)
         u = np.asarray([[self.util[i]] * 7 for i in indices], dtype=float)
-        return {"feasible": self.util[indices] <= 1.0, "U": u}
+        code_safe = self.util[indices] <= 1.0
+        depth_ok = np.ones(len(indices), dtype=bool) if ctx.depth_cap is None else self.h[indices] <= ctx.depth_cap
+        return {"feasible": code_safe & depth_ok, "U": u, "feasible_code": code_safe,
+                "depth_ok": depth_ok, "section_class": np.ones(len(indices), dtype=int)}
 
 
 def _context():
