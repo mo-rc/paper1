@@ -196,8 +196,16 @@ def paired_context_bootstrap(seed_context_differences, *, resamples=10_000, seed
         raise ValueError("differences must be a finite [seed, context] matrix")
     per_context = values.mean(axis=0)
     rng = np.random.default_rng(seed)
-    draws = rng.integers(0, len(per_context), size=(int(resamples), len(per_context)))
-    boot = per_context[draws].mean(axis=1)
+    # Bound temporary memory for large registered context sets. The RNG stream
+    # and resampling order are unchanged from the unbatched implementation.
+    if isinstance(resamples, bool) or int(resamples) != resamples or resamples <= 0:
+        raise ValueError('resamples must be a positive integer')
+    boot = np.empty(int(resamples), dtype=np.float64)
+    batch = max(1, min(int(resamples), 1_000_000 // len(per_context)))
+    for start in range(0, len(boot), batch):
+        stop = min(start + batch, len(boot))
+        draws = rng.integers(0, len(per_context), size=(stop-start, len(per_context)))
+        boot[start:stop] = per_context[draws].mean(axis=1)
     lo, hi = np.quantile(boot, [0.025, 0.975])
     return {"mean_difference": float(per_context.mean()), "ci95_low": float(lo),
             "ci95_high": float(hi), "n_contexts": int(len(per_context)),
