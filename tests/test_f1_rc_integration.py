@@ -81,3 +81,31 @@ def test_rc_checkpoint_state_round_trip_preserves_dual_state():
     assert second._block_costs == [0.1, 0.2]
     assert second.lambda_history == [1.001]
     assert second.mean_c_history == [0.1]
+
+
+def test_rc_harness_uses_live_training_environment(tmp_path, monkeypatch, C):
+    """Synthetic context, real agent/harness: reproduce CLI's separate construction."""
+    from dataclasses import replace
+    from ub_rl.baselines import CountingChecker
+    from ub_rl.checker import Checker
+    from ub_rl.context import Context
+
+    ctx = Context(6.0, 3.0, 2.0, 3.0)
+    monkeypatch.setattr(harness, "ContextStream", lambda seed: iter([(ctx, {}, 0)] * 3))
+    cfg = replace(config(), budget=2, checkpoints=(2,), eval_contexts=[ctx])
+    kc = CountingChecker(Checker(C))
+    agent = agents.harness.AGENTS["f1_rc"](cfg, harness.make_env("f1_rc", kc))
+    original_act = agent.act
+
+    def accept(env):
+        original_act(env)  # record the pre-transition observation
+        return "accept"
+
+    monkeypatch.setattr(agent, "act", accept)
+    monkeypatch.setattr(agent, "greedy_act", lambda env: "accept")
+    summary = harness.run(cfg, agent, kc, tmp_path / "run")
+    assert summary["training_calls"] == 2
+    assert agent.completed_episodes == 1  # second reset hits the exact budget
+    assert len(agent.terminal_records) == 1
+    assert agent.rc_env.ctx == ctx
+    assert summary["eval_calls"] == 1

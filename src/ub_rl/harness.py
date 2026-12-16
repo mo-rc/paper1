@@ -337,7 +337,14 @@ def run(cfg, agent, kc, outdir):
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     _seed_all(cfg.seed)
-    env = make_env(cfg.entry, kc)
+    if cfg.entry == "f1_rc":
+        # R-C reads accepted-design cost from its own environment reference.
+        # Use that exact environment for training, never the evaluation instance.
+        env = agent.rc_env
+        if env.kc is not kc:
+            raise ValueError("R-C training environment must share the run checker")
+    else:
+        env = make_env(cfg.entry, kc)
     eval_env = make_env(cfg.entry, kc)  # a separate env: checkpoint evaluation must not clobber
     # the training episode's state (the checkpoints may fire mid-episode); the same kc keeps one
     # never-reset call counter for both.
