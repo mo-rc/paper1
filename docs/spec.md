@@ -388,6 +388,10 @@ Status: approved before any run. **Approved by Dr Mudasir Hussain (supervisor), 
 
 *Effect on compute (estimate, assumptions stated in `docs/scope_trim_proposal.md` section 4)*: about 181.4 M checker calls before the trim, about 20.8 M after (about 9x less); 110 RL runs to 30.
 
+### Amendment A8 (2026-11-28): work-order independence for P12b/P13
+
+**Decision (project lead):** P12b freeze preparation and P13 Stage 1 runs/analysis may proceed independently of P14–P16 Stage 2 work. P12b must still be reviewed and frozen before P13 begins; P13 remains subject to the existing Gate 4 freeze and all registered run gates. This order change does not change Stage 2 scope or engineering gates, Stage 1 physics, objective, contexts, splits or hashes, budgets, success criteria, S3–S6 or P5–P8. A4 remains a separate Stage 2 draft and its approval/verification requirements are unchanged.
+
 *Order of work (recorded with A5)*: P12 is split — P12a pilots and tuning right after P10 and P11, the Stage 2 audit (P14 to P16) before the Stage 1 freeze (P12b) and the Stage 1 runs (P13), following the parallel-work suggestion in `docs/project_review.md` section 8; `docs/patch_plan.md` records this order.
 
 *Unchanged by A5*: checker, physics, objective, splits and their hashes, the ten-seed statistics, the definition of N* and N_ref = 10,000, S1/S2 (Stage 1), S3 to S6 (Stage 2), the gate ordering. `docs/proposal.md` keeps its words and gets one dated note in section 6.

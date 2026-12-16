@@ -53,7 +53,7 @@ from .envs import F0Env, F1Env, F2Env, N_MAX
 from .reward_checks import R3_BETAS
 from .splits import sha256_file
 
-ENTRIES = ("f0_r1", "f1_r1", "f2_r3")
+ENTRIES = ("f0_r1", "f1_r1", "f2_r3", "f1_rc")
 AGENTS = {}  # entry -> agent factory; ub_rl.agents registers itself (P11 steps 3-5)
 ROOT = Path(__file__).resolve().parent.parent.parent  # the repository root
 TRAIN_SPLIT = "train"  # the registered training distribution; no other split is ever read here
@@ -122,7 +122,7 @@ class RunConfig:
                 raise ValueError(f"f0.batch_size must be a positive int, got {bs}")
             extra["f0"] = {"batch_size": bs,
                            "normalize_advantage": bool(f0.get("normalize_advantage", False))}
-        if entry == "f1_r1":
+        if entry in ("f1_r1", "f1_rc"):
             f1 = cfg.get("f1", {})
             for k in ("gamma", "epsilon", "alpha", "beta_anneal_steps"):
                 if float(f1.get(k, 0)) < 0:
@@ -133,6 +133,19 @@ class RunConfig:
                 if int(f1.get(k, 0)) <= 0:
                     raise ValueError(f"f1.{k} must be a positive int, got {f1.get(k)!r}")
             extra["f1"] = f1
+            if entry == "f1_rc":
+                rc = cfg.get("rc", {})
+                lambda_init = float(rc.get("lambda_init", float("nan")))
+                eta = float(rc.get("eta", float("nan")))
+                cadence = rc.get("cadence")
+                if not math.isfinite(lambda_init) or lambda_init < 0:
+                    raise ValueError("rc.lambda_init must be finite and >= 0")
+                if not math.isfinite(eta) or eta < 0:
+                    raise ValueError("rc.eta must be finite and >= 0")
+                if isinstance(cadence, bool) or not isinstance(cadence, int) or cadence <= 0:
+                    raise ValueError("rc.cadence must be a positive integer")
+                extra["rc"] = {"lambda_init": lambda_init, "eta": eta,
+                               "cadence": cadence}
         if entry == "f2_r3":
             f2 = cfg.get("f2", {})
             beta = f2.get("beta")
@@ -163,6 +176,9 @@ def load_config(path, seed=None):
 
 def make_env(entry, kc):
     """The P10 environment for the entry (calls measured by the CountingChecker)."""
+    if entry == "f1_rc":
+        from .agent_rc import RCF1Env
+        return RCF1Env(kc)
     return {"f0_r1": F0Env, "f1_r1": F1Env, "f2_r3": F2Env}[entry](kc)
 
 
@@ -202,7 +218,7 @@ def _output_of(cfg, env, last_action):
     """The section index the greedy rollout output (the end-to-end verification target)."""
     if cfg.entry == "f0_r1":
         return int(last_action)
-    if cfg.entry == "f1_r1":
+    if cfg.entry in ("f1_r1", "f1_rc"):
         return int(env.i)  # the accepted section
     k, j = last_action  # F2: series k, variant j
     return int(env.variants[env.series[k]][j])
@@ -248,7 +264,7 @@ def _evaluate(cfg, agent, eval_env, kc, outdir, th, log):
         total_steps += int(info["steps"])
         output = _output_of(cfg, eval_env, last)
         steps, calls = int(info["steps"]), int(eval_env.calls)  # per-context, before repair
-        if cfg.entry == "f1_r1":
+        if cfg.entry in ("f1_r1", "f1_rc"):
             # the rollout already observed the accepted section: no separate verification call
             feasible, _ = eval_env.visited[eval_env.i]
             repaired, rc = output, 0
@@ -424,6 +440,7 @@ def _write_meta(cfg, outdir, fired, summary, n_episodes):
             "checker_file": "src/ub_rl/checker.py", "checker_sha256": sha256_file(checker_file),
             "harness_file": "src/ub_rl/harness.py", "harness_sha256": sha256_file(Path(__file__)),
             "agents_sha256": sha256_file(here / "agents.py") if (here / "agents.py").exists() else None,
+            "agent_rc_sha256": sha256_file(here / "agent_rc.py") if (here / "agent_rc.py").exists() else None,
             "replay_sha256": sha256_file(here / "replay.py") if (here / "replay.py").exists() else None,
             "train_split_sha256": sha256_file(ROOT / "data" / "splits" / "train.csv"),
             "catalogue_workbook_sha256": sha256_file(
@@ -461,6 +478,15 @@ def main(argv=None):
                         "configs evaluate V at each checkpoint and need no flag")
     args = p.parse_args(argv)
     cfg = load_config(args.config, seed=args.seed)
+    # P12b candidates are intentionally not training authorization. Check the
+    # candidate directory and approval flag at the CLI boundary, before loading
+    # datasets, constructing agents, or creating a run directory. Legacy P11
+    # configurations are unaffected. The approved P13 release must issue
+    # non-provisional configurations with separately recorded hashes.
+    candidate_dir = (ROOT / "configs" / "p12b").resolve()
+    if Path(args.config).resolve().parent == candidate_dir and cfg.provisional:
+        sys.exit("P12b configuration is provisional; P13 requires an accepted "
+                 "freeze and approved non-provisional run configuration")
     if cfg.eval_contexts is None and not args.allow_no_eval:
         sys.exit("eval_contexts is not set in this config; pass --allow-no-eval to run without "
                  "checkpoint evaluation (toy/debug runs only)")

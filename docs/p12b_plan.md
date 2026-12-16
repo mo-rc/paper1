@@ -1,16 +1,16 @@
 # P12b pre-registration freeze — plan only
 
-Status: planned; the freeze and tag wait for the Stage 2 audit (P14 to P16), per docs/spec.md line 391.
+Status: freeze preparation proceeds independently of P14–P16 under Amendment A8. The freeze remains pending review; P13 runs require the later accepted freeze. No tag or P13 run is authorized by this preparation.
 
-No analysis implementation, test run, test-set evaluation, or Stage 1 training is authorized by this plan. The approved spec governs. **READ** — `docs/spec.md:178`.
+No real test-set policy evaluation, Stage 1 training, P13 run or freeze/tag is authorized by this preparation. The approved spec governs; analysis code is exercised only with synthetic fixtures. **READ** — `docs/spec.md:178`.
 
 ## Analysis pipeline
 
-- Implement frozen metric calculations for verified feasibility, gap, exact match, utilisations, abstention precision/recall, diversity, calls, wall time, and seed spread. Keep training/inference and split reports separate. **READ** — `docs/spec.md:148-152`.
+- Implemented in `src/ub_rl/p12b_analysis.py`: raw and verified feasibility, paired feasible-output mass gap with denominators, exact match, per-check utilisations and governing-check counts, abstention precision/recall, diversity, calls, wall time per design, and seed spread. Keep training/inference and split reports separate. **READ** — `docs/spec.md:148-152`; **ASSUMPTION** — row schema is specified by the analysis module.
 - Implement N* and report “no break-even” when the denominator is non-positive; compute against enumeration, ordered scan, and heuristic iteration separately. **READ** — `docs/spec.md:152`.
 - Implement context-level paired bootstrap: 10,000 resamples of mean per-context differences averaged over seeds, with 95% intervals. Implement exact two-sided seed sign-flip tests for deterministic comparators and exact two-sided seed-mean permutation tests for stochastic comparators; apply Holm over the four primary comparisons. **READ** — `docs/spec.md:164-170`.
 - Preserve the registered claim rule: Holm-adjusted p < .05, context interval excludes zero, and practical margin is met. Report effects and intervals; label other comparisons exploratory. **READ** — `docs/spec.md:170`.
-- Write analysis and table/figure-generation scripts to consume saved result artifacts only. Test every statistical branch and generated table/figure path on synthetic fixtures only; no real Stage 1 result is read before freeze. **READ** — `docs/spec.md:170,178,180`; `docs/patch_plan.md:37,41`.
+- `src/ub_rl/p12b_analysis.py` consumes saved rows or in-memory summaries only; deterministic CSV/SVG outputs are generated from those inputs. Synthetic-only tests cover branches and outputs; no real P13/test-set result is read. **READ** — `docs/spec.md:170,178,180`; `docs/patch_plan.md:37,41`.
 - Synthetic checks cover metric denominators/abstentions, N* eligibility and undefined denominator, bootstrap interval construction, exact test p-values, Holm adjustment, and deterministic table/figure generation. **Assumption** — these fixture cases operationalize the registered methods; no source outcome determines them. **READ** — `docs/spec.md:148-152,164-178`.
 
 ## R-C freeze
@@ -43,6 +43,8 @@ No analysis implementation, test run, test-set evaluation, or Stage 1 training i
 
 ## Frozen configurations and files
 
+Preparation artifact: `docs/p12b_freeze_amendment.md` remains pending review. It proposes four entries (`f0_r1`, `f1_r1`, `f2_r3`, and trigger-authorized `f1_rc`), seeds 0–9, budget 200,000, checkpoints 10,000/50,000/200,000, `eval_repair=true`, and `budget_includes_eval=false`. The generated config matrix and SHA-256 ledger are in `configs/p12b/` and `paper/tables/p12b_frozen_configs.csv`; these are freeze candidates only, not P13 authorization.
+
 - Freeze only the hyperparameter sub-dicts of the three A7 D5 slot-1 defaults: F0 fields `hidden`, `lr`, `batch_size`, `normalize_advantage`; F1 fields `hidden`, `lr`, `epsilon`, `n`, `target_sync`, `replay_size`, `alpha`, `batch_size`, `gamma`, `beta_anneal_steps`; F2 fields `hidden`, `lr`, `logz_lr`, `batch_size`, `beta`. D5 retained slot 1 for all three entries. **READ** — `docs/verification_record.md:307-311`; `results/p12a/manifest.json:35504-35529,103004-103035,109676-109702`.
 - Set P13 run-level fields by rule: `budget=200000`, `budget_includes_eval=false`, `eval_repair=true`, `checkpoints=[10000,50000,200000]`, and seeds `0–9`. Tuning-run config hashes are retained for provenance only: they hash the 3,000-call tuning configs and will not match P13 configs. At freeze, generate and commit `paper/tables/p12b_frozen_configs.csv` from `results/p12a/manifest.json`, with each hyperparameter sub-dict, its SHA-256, and source slot. **READ** — `docs/spec.md:128,367,379`; `results/p12a/manifest.json:35504-35529,103004-103035,109676-109702`.
 - F1 `beta_anneal_steps` for P13 is `200000`, the run call budget; use the same rule as tuning, where the value was `3000`. Disclose that `configs/f1_r1.json` and all F1 pilots used `50000`. The field sets the linear importance-sampling beta anneal length in agent update steps. **READ** — `docs/p11_plan.md:23,38`; `docs/p12a_plan.md:19`; `src/ub_rl/harness.py:125-129`; `src/ub_rl/agents.py:219,268-275`; `configs/f1_r1.json:18`; `results/p12a/manifest.json:16957-16970,17513-17526,18069-18082,103004-103035`.
@@ -52,6 +54,6 @@ No analysis implementation, test run, test-set evaluation, or Stage 1 training i
 
 ## Order and open assumptions
 
-- Complete the P14–P16 Stage 2 audit before P12b; freeze/tag P12b before P13 Stage 1 runs. **READ** — `docs/spec.md:391`; `docs/patch_plan.md:39`.
+- Historical order (superseded by A8): complete P14–P16 before P12b. Current order: P12b and P13 planning may proceed independently of P14–P16; review and freeze P12b before P13 execution. **READ** — `docs/spec.md:391`; `docs/patch_plan.md:39-41`.
 - **Assumption:** P12b will not change split contents or hashes; if the audit requires a protocol change, record an approved spec amendment before freeze. **READ** — `docs/spec.md:178,391`; `docs/a7_proposal.md:43`.
 - **Assumption:** exact synthetic fixtures, script filenames, and the tag annotation text are implementation choices; record them in the freeze amendment and tag, keeping all real test results sealed until after freeze. **READ** — `docs/spec.md:170,178,180`; `docs/patch_plan.md:37`.

@@ -476,3 +476,5 @@ def make_f2_agent(cfg, env):
 harness.register_agent("f0_r1", make_f0_agent)
 harness.register_agent("f1_r1", make_f1_agent)
 harness.register_agent("f2_r3", make_f2_agent)
+from .agent_rc import make_f1_rc_agent
+harness.register_agent("f1_rc", make_f1_rc_agent)

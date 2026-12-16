@@ -1,0 +1,31 @@
+{
+  "budget": 200000,
+  "budget_includes_eval": false,
+  "checkpoints": [
+    10000,
+    50000,
+    200000
+  ],
+  "entry": "f1_r1",
+  "eval_contexts": "val",
+  "eval_repair": true,
+  "f1": {
+    "alpha": 0.6,
+    "batch_size": 32,
+    "beta_anneal_steps": 200000,
+    "epsilon": 0.1,
+    "gamma": 1.0,
+    "n": 5,
+    "replay_size": 10000,
+    "target_sync": 100
+  },
+  "network": {
+    "hidden": [
+      64,
+      64
+    ],
+    "lr": 0.001
+  },
+  "provisional": true,
+  "seed": 8
+}

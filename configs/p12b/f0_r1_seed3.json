@@ -1,0 +1,25 @@
+{
+  "budget": 200000,
+  "budget_includes_eval": false,
+  "checkpoints": [
+    10000,
+    50000,
+    200000
+  ],
+  "entry": "f0_r1",
+  "eval_contexts": "val",
+  "eval_repair": true,
+  "f0": {
+    "batch_size": 64,
+    "normalize_advantage": false
+  },
+  "network": {
+    "hidden": [
+      64,
+      64
+    ],
+    "lr": 0.001
+  },
+  "provisional": true,
+  "seed": 3
+}

@@ -63,6 +63,12 @@ class RCF1Agent(F1Agent):
         self.mean_c_history = []
         self.terminal_records = []
 
+    @classmethod
+    def from_run_config(cls, cfg, env):
+        rc = cfg.extra["rc"]
+        return cls(cfg, env, lambda_init=rc["lambda_init"], eta=rc["eta"],
+                   update_cadence=rc["cadence"])
+
     def observe(self, obs, action, reward, done, info):
         """Keep env reward R1; alter only the terminal transition sent to replay."""
         training_reward = float(reward)
@@ -120,4 +126,9 @@ class RCF1Agent(F1Agent):
         self.lambda_history = list(rc["lambda_history"])
         self.mean_c_history = list(rc["mean_c_history"])
         self.terminal_records = [dict(row) for row in rc["terminal_records"]]
+
+
+def make_f1_rc_agent(cfg, env):
+    """Harness factory for the isolated R-C variant."""
+    return RCF1Agent.from_run_config(cfg, env)
 
