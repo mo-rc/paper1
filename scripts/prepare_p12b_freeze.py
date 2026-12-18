@@ -83,7 +83,7 @@ def prepare(root=ROOT):
                          "hyperparameters_sha256": hp_sha,
                          "source_hyperparameters_json": source_hp_json,
                          "source_hyperparameters_sha256": sha256_bytes(source_hp_json.encode()),
-                         "config_path": str(path.relative_to(root)), "config_sha256": config_sha,
+                         "config_path": path.relative_to(root).as_posix(), "config_sha256": config_sha,
                          "manifest_sha256": sha256_bytes(manifest_bytes),
                          "trigger_sha256": sha256_bytes(trigger_bytes), "budget": 200_000,
                          "checkpoints": ";".join(map(str, CHECKPOINTS)),

@@ -167,8 +167,8 @@ def inspect(root):
 
     # P12a source artifacts are checked without loading their result/eval contents.
     seals = list((root / 'results/p12a').glob('**/p12a_artifacts.json'))
-    pilot_count = sum('/pilot/' in str(p) for p in seals)
-    tune_count = sum('/tune/' in str(p) for p in seals)
+    pilot_count = sum(p.relative_to(root / 'results/p12a').parts[0] == 'pilot' for p in seals)
+    tune_count = sum(p.relative_to(root / 'results/p12a').parts[0] == 'tune' for p in seals)
     require(pilot_count == 9 and tune_count == 36,
             'expected 9 pilot and 36 tuning artifact seals')
     artifact_count = 0
