@@ -514,15 +514,16 @@ def main(argv=None):
                         "configs evaluate V at each checkpoint and need no flag")
     args = p.parse_args(argv)
     cfg = load_config(args.config, seed=args.seed)
-    # P12b candidates are intentionally not training authorization. Check the
-    # candidate directory and approval flag at the CLI boundary, before loading
-    # datasets, constructing agents, or creating a run directory. Legacy P11
-    # configurations are unaffected. The approved P13 release must issue
-    # non-provisional configurations with separately recorded hashes.
+    # Fail closed until a separately approved production release exists.
+    # A path move, a flag edit, or a seed override is not authorization.
     candidate_dir = (ROOT / "configs" / "p12b").resolve()
-    if Path(args.config).resolve().parent == candidate_dir and cfg.provisional:
+    config_path = Path(args.config).resolve()
+    if config_path.is_relative_to(candidate_dir) and cfg.provisional:
         sys.exit("P12b configuration is provisional; P13 requires an accepted "
                  "freeze and approved non-provisional run configuration")
+    if (config_path.is_relative_to(candidate_dir) or not cfg.provisional
+            or cfg.budget >= 200000 or 200000 in cfg.checkpoints):
+        sys.exit("P13 release blocked: approved release authorization is not implemented")
     if cfg.eval_contexts is None and not args.allow_no_eval:
         sys.exit("eval_contexts is not set in this config; pass --allow-no-eval to run without "
                  "checkpoint evaluation (toy/debug runs only)")

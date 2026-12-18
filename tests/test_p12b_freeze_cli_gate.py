@@ -37,3 +37,21 @@ def test_gate_scoped_to_candidate_directory(tmp_path, monkeypatch):
     # The gate is an approval check, not an authorization to run a test.
     assert harness.load_config(candidate).provisional is False
     assert harness.load_config(ordinary).provisional is True
+
+
+@pytest.mark.parametrize('location,provisional,budget', [
+    ('configs/p12b/seed.json', False, 100),
+    ('configs/p12b/nested/seed.json', True, 100),
+    ('elsewhere/seed.json', False, 100),
+    ('elsewhere/seed.json', True, 200000),
+])
+def test_release_cannot_be_bypassed_by_flag_or_path(tmp_path, monkeypatch, location, provisional, budget):
+    monkeypatch.setattr(harness, 'ROOT', tmp_path)
+    path = tmp_path / location
+    path.parent.mkdir(parents=True)
+    config = _config(provisional)
+    config['budget'] = budget
+    path.write_text(json.dumps(config))
+    with pytest.raises(SystemExit, match='P12b configuration is provisional|P13 release blocked'):
+        harness.main([str(path), '--seed', '9'])
+    assert not (tmp_path / 'results').exists()
