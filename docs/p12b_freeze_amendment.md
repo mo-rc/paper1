@@ -1,5 +1,7 @@
 # Proposed P12b freeze amendment — 2026-11-28
 
+**18 December 2026 review update.** See [candidate P12b decisions](p12b_decisions_20261218.md) and [implementation checklist](patch_history/PATCH_10_README.md). The historical MLP is unavailable for strict P2 inference. The new missing-metric rule awaits adoption. No freeze, experiment authorization or A4 approval is recorded here.
+
 **Status: PENDING PROJECT-LEAD REVIEW; not frozen or approved.** Prepared from HEAD `e4f67dcf05bb9a865bb004ce7bf1b9241f5d51c1`. This document does not authorize P13, create a tag, run R-C, or expose test results.
 
 ## Work order

@@ -337,6 +337,11 @@ def _checkpoint(cfg, agent, outdir, th, tc, log):
     state = {"entry": cfg.entry, "seed": cfg.seed, "threshold": th, "training_calls": tc,
              "config": cfg_dict, "agent": agent.checkpoint_state()}
     torch.save(state, outdir / f"checkpoint_{th}.pt")
+    if cfg.budget == 200000 and not cfg.provisional:
+        key = {"f0_r1": "policy", "f2_r3": "net"}.get(cfg.entry, "online")
+        policy = {k: state[k] for k in ("entry", "seed", "threshold", "training_calls", "config")}
+        policy["weights"] = state["agent"][key]
+        torch.save(policy, outdir / f"policy_{th}.pt")
     log({"event": "checkpoint", "threshold": th, "training_calls": tc})
 
 

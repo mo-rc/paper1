@@ -25,12 +25,15 @@ def select_on_validation(summaries, *, expected_ids, entries):
     entries = set(entries)
     if not entries or not entries <= ENTRIES:
         raise ValueError('invalid expected entries')
+    expected_ids = list(expected_ids)
     ids = set(expected_ids)
+    if len(ids) != len(expected_ids):
+        raise ValueError('duplicate validation ID')
     if not ids:
         raise ValueError('independent validation IDs required')
     grouped = {e: [] for e in entries}
     for r in summaries:
-        if r['entry'] not in grouped or r['split'] != 'V' or r['checkpoint'] != 200000:
+        if type(r['seed']) is not int or r['entry'] not in grouped or r['split'] != 'V' or r['checkpoint'] != 200000:
             raise ValueError('unexpected validation summary')
         if set(r['context_ids']) != ids or len(r['context_ids']) != len(ids):
             raise ValueError('incomplete validation coverage')
@@ -64,7 +67,7 @@ def _matrix(rows, expected_ids, *, deterministic, metric):
     records = {}
     for r in rows:
         key = (r['seed'], r['context_id'])
-        if key in records or key[0] not in seeds or key[1] not in ids:
+        if (not deterministic and type(key[0]) is not int) or key in records or key[0] not in seeds or key[1] not in ids:
             raise ValueError('duplicate or unexpected seed/context')
         value = r.get('value')
         if value is not None:
@@ -78,10 +81,11 @@ def _matrix(rows, expected_ids, *, deterministic, metric):
                         for i in ids] for s in sorted(seeds)], dtype=float)
 
 
-def confirmatory_family(comparisons, *, selected_entry, expected_ids):
+def confirmatory_family(comparisons, *, selected_entry, expected_ids, historical=False):
     """Return candidate P1–P4 inference, never an authorized publication claim.
 
-    A missing value blocks inference rather than silently choosing a gap cohort.
+    Legacy fixtures block the family on missing data. The historical workflow
+    reserves unavailable slots at one for multiplicity and suppresses their claims.
     P1/P4 split choices must be supplied independently; not chosen from results.
     Each row is a normalized metric for an independently specified context.
     """
@@ -99,15 +103,23 @@ def confirmatory_family(comparisons, *, selected_entry, expected_ids):
             raise ValueError(f'{name}: wrong comparison or checkpoint')
         if c['split'] not in {'T1', 'T2', 'T3', 'T4', 'T5'}:
             raise ValueError(f'{name}: held-out split required')
-        if name in ('P2', 'P3') and c['split'] != 'T1':
+        if c['split'] != 'T1':
             raise ValueError(f'{name}: requires T1')
         if name == 'P3' and c.get('comparator_budget') != 20:
             raise ValueError('P3: requires GA budget 20')
-        if name == 'P2' and c.get('matched_calls_verified') is not True:
+        if name == 'P2' and historical and c.get('matched_calls_verified') is not False:
+            raise ValueError('historical P2 is unmatched')
+        if name == 'P2' and not historical and c.get('matched_calls_verified') is not True:
             raise ValueError('P2: matched-call evidence required')
         if name == 'P4' and c.get('samples_per_context') != 50:
             raise ValueError('P4: requires K=50')
         ids = expected_ids[name]
+        if historical and name=='P4' and not ids:
+            if c['left_rows'] or c['right_rows']:
+                raise ValueError('draws outside opportunity population')
+            results.append(dict(hypothesis=name,split='T1',left=left,right=right,
+                                metric=metric,n_contexts=0,status='no_opportunity',p_raw=None))
+            continue
         a = _matrix(c['left_rows'], ids, deterministic=False, metric=metric)
         b = _matrix(c['right_rows'], ids, deterministic=name == 'P1', metric=metric)
         r = dict(hypothesis=name, split=c['split'], left=left, right=right, metric=metric,
@@ -120,15 +132,20 @@ def confirmatory_family(comparisons, *, selected_entry, expected_ids):
             diff = a-b if name == 'P4' else b-a
             r.update(paired_context_bootstrap(diff))
             r.update(left_mean=float(a.mean()), right_mean=float(b.mean()))
-            r['p_raw'] = (exact_sign_flip(diff.mean(axis=1)) if name == 'P1'
+            r['p_raw'] = None if historical and name=='P2' else (exact_sign_flip(diff.mean(axis=1)) if name == 'P1'
                           else exact_seed_permutation(a.mean(axis=1), b.mean(axis=1)))
+        if historical and name == 'P2':
+            r.update(status='unavailable_unmatched_cost', p_raw=None)
         results.append(r)
     # An incomplete family never receives a reduced multiplicity correction.
-    if any(r['p_raw'] is None for r in results):
+    if not historical and any(r['p_raw'] is None for r in results):
         for r in results:
             r.update(p_holm=None, candidate_direction=None)
         return results
-    for r, p in zip(results, holm_adjust([r['p_raw'] for r in results])):
+    for r, p in zip(results, holm_adjust([r['p_raw'] if r['p_raw'] is not None else 1. for r in results])):
+        if r['p_raw'] is None:
+            r.update(p_holm=None, candidate_direction=None)
+            continue
         d = r['mean_difference']
         # Relative cost threshold uses the comparator as the reference in either direction.
         margin = .2*r['right_mean'] if r['hypothesis'] == 'P1' else 1.

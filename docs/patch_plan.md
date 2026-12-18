@@ -1,5 +1,7 @@
 # Patch plan
 
+**18 December 2026 review update.** See [candidate P12b decisions](p12b_decisions_20261218.md) and [implementation checklist](patch_history/PATCH_10_README.md). The historical MLP is unavailable for strict P2 inference. The new missing-metric rule awaits adoption. No freeze, experiment authorization or A4 approval is recorded here.
+
 Every step of the project is one patch: one commit, its own tests, its own acceptance criteria. A patch is applied only after the one before it is accepted. No patch changes a pre-registered assumption without a dated amendment in `docs/spec.md`, and every patch updates `docs/verification_record.md` where its evidence belongs. No RL training happens before Gate 3 is accepted. Dependencies are the order of the list.
 
 ## Done (in the repository)
