@@ -71,7 +71,10 @@ def test_audit_and_no_production_authorization(evidence):
     assert r['production_authorized'] is False
     assert r['mlp_cost_ledger']['full_enumeration_label_calls'] == 2199*91
     assert r['mlp_cost_ledger']['tuning_calls'] == 36000
-    assert r['mlp_cost_ledger']['p2_match_status'] == 'requires_approved_freeze_interpretation'
+    ledger = r['mlp_cost_ledger']
+    assert ledger['p2_match_status'] == 'unavailable_unmatched_cost'
+    assert ledger['matched_calls_verified'] is False
+    assert ledger['label_call_delta_vs_rl'] == 2199 * 91 - 200000
     assert len(r['warnings']) == 2
 
 

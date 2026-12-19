@@ -113,6 +113,13 @@ def main():
         and proof['ordered_scan_alternative'] == ledger['ordered_scan_label_calls'],
         'cost disagreement',
     )
+    check(
+        proof['observed_label_calls'] - ledger['nominal_rl_training_calls']
+        == ledger['label_call_delta_vs_rl'] == 36418
+        and ledger['matched_calls_verified'] is False
+        and ledger['p2_match_status'] == 'unavailable_unmatched_cost',
+        'unexpected historical P2 budget or eligibility',
+    )
     runs = json.loads((ROOT / 'results/p12a/manifest.json').read_bytes())['runs']
     shared = {
         e: {
@@ -127,6 +134,8 @@ def main():
                 status='PASS',
                 train_csv_sha256=digest(ref),
                 labels=proof,
+                p2_match_status=ledger['p2_match_status'],
+                label_call_delta_vs_rl=ledger['label_call_delta_vs_rl'],
                 validation_bounds=validation_bounds(ROOT),
                 p12a_calls=shared,
                 mlp_tuning=ledger['tuning_calls'],

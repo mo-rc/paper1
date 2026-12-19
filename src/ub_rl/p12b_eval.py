@@ -3,18 +3,34 @@
 No policy or checker is invoked by the offline join. Reference data are never
 passed to a policy or training environment.
 """
+from copy import deepcopy
 import csv
+from functools import lru_cache
 import hashlib
 import json
 import math
 from pathlib import Path
 
 from .checker import CHECKS
-from .catalogue import parse_workbook
+from .catalogue import EXPECTED_SHA256, parse_workbook
 from .splits import sha256_file
 
 
 WORKBOOK = 'data/raw/UB-secpropsdimsprops-EC3UKNA-UK-10-16-2026.xlsx'
+
+
+@lru_cache(maxsize=1)
+def _ordered_catalogue(path):
+    # parse_workbook also verifies the pinned digest on a cache miss.
+    return parse_workbook(path)[0].mass_ordered(False)
+
+
+def verified_catalogue(path, expected=EXPECTED_SHA256):
+    """Reuse only the pinned workbook. Never share mutable arrays between runs."""
+    path = Path(path).resolve()
+    if sha256_file(path) != EXPECTED_SHA256 or expected != EXPECTED_SHA256:
+        raise ValueError('catalogue workbook mismatch')
+    return deepcopy(_ordered_catalogue(path))
 
 
 def catalogue_order_sha256(cat):
@@ -117,10 +133,7 @@ def join_saved_evaluation(run_dir, checkpoint, reference, root):
             raise ValueError(f'reference source mismatch: {rel}')
     if meta['evaluation_source_sha256']['p12b_eval.py'] != sha256_file(root / 'src/ub_rl/p12b_eval.py'):
         raise ValueError('evaluation schema source mismatch')
-    workbook = root / WORKBOOK
-    if sha256_file(workbook) != refmeta['catalogue_sha256']:
-        raise ValueError('catalogue workbook mismatch')
-    cat = parse_workbook(workbook)[0].mass_ordered(False)
+    cat = verified_catalogue(root / WORKBOOK, refmeta['catalogue_sha256'])
     if meta['catalogue_set'] != 'C' or meta['catalogue_order_sha256'] != catalogue_order_sha256(cat):
         raise ValueError('evaluation catalogue ordering mismatch')
     ids = [r['id'] for r in _csv(split)]

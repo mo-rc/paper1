@@ -64,6 +64,11 @@ def historical_family(comparisons, selected, feasible_ids, opportunity_ids, audi
         or ledger['nominal_rl_training_calls'] != 200000
         or ledger['tuning_calls'] != 81722
         or ledger['ordered_scan_label_calls'] != 163382
+        or ledger.get('usable_labels') != 2197
+        or ledger.get('skipped_infeasible') != 401
+        or ledger.get('label_call_delta_vs_rl') != 36418
+        or ledger.get('matched_calls_verified') is not False
+        or ledger.get('p2_match_status') != 'unavailable_unmatched_cost'
     ):
         raise ValueError('unexpected historical cost evidence')
     feasible_ids, opportunity_ids = list(feasible_ids), list(opportunity_ids)
@@ -71,7 +76,16 @@ def historical_family(comparisons, selected, feasible_ids, opportunity_ids, audi
         raise ValueError('opportunity outside feasible population')
     ids = {p: feasible_ids for p in ('P1', 'P2', 'P3')}
     ids['P4'] = opportunity_ids
-    return confirmatory_family(comparisons, selected_entry=selected, expected_ids=ids, historical=True)
+    family = confirmatory_family(
+        comparisons, selected_entry=selected, expected_ids=ids, historical=True
+    )
+    p2 = next(r for r in family if r['hypothesis'] == 'P2')
+    p2['cost_evidence'] = {k: ledger[k] for k in (
+        'usable_labels', 'skipped_infeasible', 'full_enumeration_label_calls',
+        'nominal_rl_training_calls', 'label_call_delta_vs_rl', 'matched_calls_verified',
+        'tuning_calls',
+    )}
+    return family
 
 
 def sensitivity(runs, shared, conventional, quality):

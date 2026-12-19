@@ -93,3 +93,9 @@ Keep the P4 distinct count, eligibility, temperature selection and inference unc
 * P9-compatible `depth_offset_from_optimum` counts sections at least 50 mm from the lightest feasible reference section, breaking mass ties by lowest catalogue index. The optimum need not be sampled. Report `median_depth_offset_from_optimum` over P4 contexts with reference offset count ≥1 and give `optimum_offset_eligible`.
 
 Include sampled zeros on eligible contexts. Leave the median undefined for an empty denominator. For example, with optimum depth 500 mm and two other qualifying depths of 550 and 555 mm, the reference counts are 3 and 2. Drawing only the latter two yields 0 and 2. Neither measure counts pairs. This proposal adds no hypothesis test or production authorization.
+
+### 2026-12-19 historical P2 reporting decision for the candidate protocol
+
+The audit now explicitly reports P2 as unavailable for matched-cost inference. The signed difference is full enumeration minus nominal RL training, or +36,418 calls. Keep the 81,722 MLP tuning calls separate from this difference. The P2 result carries the counts used to reach this decision. A passing integrity audit cannot establish a match.
+
+Keep the historical MLP and report descriptive estimates when defined. Preserve the four-slot Holm proposal above with no P2 test, adjusted value or direction. This records the accounting decision only. Approval of the amendment and production release remain separate.

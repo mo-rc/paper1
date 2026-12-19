@@ -174,6 +174,11 @@ def test_negative_unavailable_and_undefined():
             nominal_rl_training_calls=200000,
             tuning_calls=81722,
             ordered_scan_label_calls=163382,
+            usable_labels=2197,
+            skipped_infeasible=401,
+            label_call_delta_vs_rl=36418,
+            matched_calls_verified=False,
+            p2_match_status='unavailable_unmatched_cost',
         ),
     )
 
@@ -205,7 +210,18 @@ def test_negative_unavailable_and_undefined():
     assert out[0]['candidate_direction'] == out[2]['candidate_direction'] == 'right_better'
     assert out[0]['p_holm'] == pytest.approx(3 * 2 / 1024)
     assert out[1]['p_raw'] is None and out[1]['status'] == 'unavailable_unmatched_cost'
+    assert out[1]['p_holm'] is None and out[1]['candidate_direction'] is None
+    assert out[1]['cost_evidence']['label_call_delta_vs_rl'] == 36418
     assert out[3]['p_holm'] == 1 and out[3]['candidate_direction'] is None
+    ledger = audit['mlp_cost_ledger']
+    for key, bad in [('matched_calls_verified', True), ('p2_match_status', 'matched'),
+                     ('label_call_delta_vs_rl', 0), ('skipped_infeasible', 0),
+                     ('full_enumeration_label_calls', 163382)]:
+        original = ledger[key]
+        ledger[key] = bad
+        with pytest.raises(ValueError, match='unexpected historical cost evidence'):
+            calculate()
+        ledger[key] = original
     designs[0][0]['verified_feasible'] = False
     assert [r['p_holm'] for r in calculate()] == [None, None, None, 1]
     samples['f2_r3'].pop()
@@ -326,6 +342,11 @@ def synthetic_reports(tmp, root, runs, configs, result, monkeypatch, C):
             nominal_rl_training_calls=200000,
             tuning_calls=81722,
             ordered_scan_label_calls=163382,
+            usable_labels=2197,
+            skipped_infeasible=401,
+            label_call_delta_vs_rl=36418,
+            matched_calls_verified=False,
+            p2_match_status='unavailable_unmatched_cost',
         ),
     )
     monkeypatch.setattr(report.subprocess, 'check_output', lambda *args, **kw: r.encode(audit))

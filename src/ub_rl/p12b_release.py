@@ -15,9 +15,8 @@ import torch
 
 from . import harness, agents  # import agents to register the four factories
 from .baselines import CountingChecker
-from .catalogue import parse_workbook
 from .checker import Checker
-from .p12b_eval import WORKBOOK, join_saved_evaluation
+from .p12b_eval import WORKBOOK, join_saved_evaluation, verified_catalogue
 from .p12b_protocol import ORDER, rank
 from .p12b_validation import CHECKPOINTS, _typed
 from .p12b_analysis import summarize_rows
@@ -236,7 +235,7 @@ def training(dest, configs, head, order_hash):
         folder = dest / entry / f'seed{seed}'
         folder.mkdir(parents=True)
         harness._seed_all(seed)
-        kc = CountingChecker(Checker(parse_workbook(ROOT / WORKBOOK)[0].mass_ordered(False)))
+        kc = CountingChecker(Checker(verified_catalogue(ROOT / WORKBOOK)))
         agent = harness.AGENTS[entry](cfg, harness.make_env(entry, kc))
         start = time.perf_counter()
         harness.run(cfg, agent, kc, folder)
@@ -401,7 +400,7 @@ def split_report(dest, runs, configs, split, temp=None):
     )
     source_rows, contexts = load_split(split, root=ROOT / 'data/splits')
     ids = [r['id'] for r in source_rows]
-    kc = CountingChecker(Checker(parse_workbook(ROOT / WORKBOOK)[0].mass_ordered(False)))
+    kc = CountingChecker(Checker(verified_catalogue(ROOT / WORKBOOK)))
     refs = opportunities(kc, ids, contexts)
     report = dict(
         split=split,

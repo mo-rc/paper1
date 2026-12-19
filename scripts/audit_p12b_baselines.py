@@ -168,7 +168,9 @@ def audit(root):
                       'full_label_plus_tuning': full + tuning, 'scan_label_plus_tuning': scan + tuning,
                       'labels_sha256_observed': digest(labels_path),
                       'summary_sha256_observed': digest(summary_path),
-                      'p2_match_status': 'requires_approved_freeze_interpretation'}
+                      'label_call_delta_vs_rl': full - 200000,
+                      'matched_calls_verified': False,
+                      'p2_match_status': 'unavailable_unmatched_cost'}
             warnings.append('MLP label/summary JSON and sidecar provenance are internally consistent only; '
                             'no independent historical JSON seals supplied. Observed hashes are not authorization.')
         except (OSError, KeyError, TypeError, ValueError, csv.Error) as exc:

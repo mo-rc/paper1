@@ -149,3 +149,33 @@ def test_cli_groups_checkpoints_and_rejects_duplicate_contexts(tmp_path):
     assert len(reports) == 2 and not any(r['context_and_seed_complete'] for r in reports)
     with pytest.raises(ValueError, match='duplicate'):
         module.main([str(source), str(source), '--outdir', str(out)])
+
+
+def test_verified_catalogue_reuses_parse_and_rechecks_bytes(tmp_path, monkeypatch):
+    from ub_rl import p12b_eval as ev
+
+    path = tmp_path / 'catalogue.xlsx'
+    shutil.copyfile(ROOT / WORKBOOK, path)
+    calls = []
+    parse = ev.parse_workbook
+
+    def counted(source):
+        calls.append(source)
+        return parse(source)
+
+    monkeypatch.setattr(ev, 'parse_workbook', counted)
+    first = ev.verified_catalogue(path)
+    original = ev.catalogue_order_sha256(first)
+    first['m'][0] = -1
+    first.names[0] = 'changed'
+    second = ev.verified_catalogue(path)
+    assert len(second) == 91 and ev.catalogue_order_sha256(second) == original
+    assert calls == [path.resolve()]
+    with pytest.raises(ValueError, match='catalogue workbook mismatch'):
+        ev.verified_catalogue(path, '0' * 64)
+    with path.open('ab') as stream:
+        stream.write(b'changed')
+    for expected in (ev.EXPECTED_SHA256, sha256_file(path)):
+        with pytest.raises(ValueError, match='catalogue workbook mismatch'):
+            ev.verified_catalogue(path, expected)
+    assert len(calls) == 1
