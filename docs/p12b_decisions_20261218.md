@@ -99,3 +99,11 @@ Include sampled zeros on eligible contexts. Leave the median undefined for an em
 The audit now explicitly reports P2 as unavailable for matched-cost inference. The signed difference is full enumeration minus nominal RL training, or +36,418 calls. Keep the 81,722 MLP tuning calls separate from this difference. The P2 result carries the counts used to reach this decision. A passing integrity audit cannot establish a match.
 
 Keep the historical MLP and report descriptive estimates when defined. Preserve the four-slot Holm proposal above with no P2 test, adjusted value or direction. This records the accounting decision only. Approval of the amendment and production release remain separate.
+
+### 2026-12-19 candidate statistical implementation review
+
+Apply §11 and A6 using the T1 populations above. Preserve the proposed four-slot Holm treatment of unavailable outcomes. The historical workflow records the family size, bootstrap seed, test type and arrangement count where applicable. P1 uses 1,024 sign assignments. P3 and P4 use 184,756 partitions each when defined. The sign-flip test assumes symmetry of the independent seed differences under its null. Permutation inference assumes exchangeability under its null. Record any violations for review before drawing conclusions.
+
+The paired percentile interval resamples contexts after averaging over seeds. It describes context variation conditional on the fitted policies. The seed tests address a separate source of variation. A direction requires an adjusted p strictly below 0.05, an interval strictly on the same side of zero as the estimated mean, and an effect at least as large as the practical minimum. A failure to clear these criteria does not establish equivalence.
+
+For P1 repeat the deterministic heuristic total across the ten seeds. Compare five times the absolute difference in totals with that repeated total. For P4 compare the absolute count difference in totals with the number of seed–context observations. These integer comparisons preserve equality at the inclusive thresholds. P3 retains the one-percentage-point gap threshold. This clarification leaves the amendment pending and authorizes no runs.

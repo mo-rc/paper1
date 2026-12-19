@@ -72,6 +72,8 @@ def _matrix(rows, expected_ids, *, deterministic, metric):
         value = r.get('value')
         if value is not None:
             value = _number(value, metric)
+            if metric == 'calls' and (not value.is_integer() or value < 1):
+                raise ValueError('invalid verified call count')
             if metric == 'diversity' and (value != int(value) or value > 50):
                 raise ValueError('invalid diversity count')
         records[key] = value
@@ -79,6 +81,34 @@ def _matrix(rows, expected_ids, *, deterministic, metric):
         raise ValueError('incomplete seed/context matrix')
     return np.asarray([[np.nan if records[s, i] is None else records[s, i]
                         for i in ids] for s in sorted(seeds)], dtype=float)
+
+
+def _count_margin(metric, a, b):
+    """Compare integer totals on the same seed/context grid, including equality."""
+    left = sum(map(int, a.flat))
+    right = sum(map(int, b.flat)) * (a.size // b.size)
+    if metric == 'calls':
+        return 5 * abs(right - left) >= right
+    return abs(left - right) >= a.size
+
+
+def _adjust_family(results):
+    """Keep every registered slot, including unavailable comparisons."""
+    if [r['hypothesis'] for r in results] != ['P1', 'P2', 'P3', 'P4']:
+        raise ValueError('ordered four-slot family required')
+    inputs = [r['p_raw'] if r['p_raw'] is not None else 1.0 for r in results]
+    for r, p in zip(results, holm_adjust(inputs)):
+        r.update(holm_family_size=4, p_holm=None, candidate_direction=None)
+        if r['p_raw'] is None:
+            continue
+        r['p_holm'] = p
+        d = r['mean_difference']
+        if p < .05 and r['practical_threshold_met']:
+            if d > 0 and r['ci95_low'] > 0:
+                r['candidate_direction'] = 'left_better'
+            elif d < 0 and r['ci95_high'] < 0:
+                r['candidate_direction'] = 'right_better'
+    return results
 
 
 def confirmatory_family(comparisons, *, selected_entry, expected_ids, historical=False):
@@ -130,10 +160,22 @@ def confirmatory_family(comparisons, *, selected_entry, expected_ids, historical
         else:
             # Positive differences favour the RL entry (F2 for P4).
             diff = a-b if name == 'P4' else b-a
-            r.update(paired_context_bootstrap(diff))
+            r.update(paired_context_bootstrap(diff, resamples=10_000, seed=0))
+            r['bootstrap_seed'] = 0
             r.update(left_mean=float(a.mean()), right_mean=float(b.mean()))
-            r['p_raw'] = None if historical and name=='P2' else (exact_sign_flip(diff.mean(axis=1)) if name == 'P1'
-                          else exact_seed_permutation(a.mean(axis=1), b.mean(axis=1)))
+            if not (historical and name == 'P2'):
+                r['practical_margin'] = r['right_mean'] / 5 if name == 'P1' else 1.
+                r['practical_threshold_met'] = (
+                    _count_margin(metric, a, b) if metric in ('calls', 'diversity')
+                    else abs(r['mean_difference']) >= 1.
+                )
+                if name == 'P1':
+                    r.update(seed_test='two_sided_sign_flip', arrangements=2 ** len(a),
+                             p_raw=exact_sign_flip(diff.mean(axis=1)))
+                else:
+                    r.update(seed_test='two_sided_permutation',
+                             arrangements=math.comb(len(a) + len(b), len(a)),
+                             p_raw=exact_seed_permutation(a.mean(axis=1), b.mean(axis=1)))
         if historical and name == 'P2':
             r.update(status='unavailable_unmatched_cost', p_raw=None)
         results.append(r)
@@ -142,21 +184,7 @@ def confirmatory_family(comparisons, *, selected_entry, expected_ids, historical
         for r in results:
             r.update(p_holm=None, candidate_direction=None)
         return results
-    for r, p in zip(results, holm_adjust([r['p_raw'] if r['p_raw'] is not None else 1. for r in results])):
-        if r['p_raw'] is None:
-            r.update(p_holm=None, candidate_direction=None)
-            continue
-        d = r['mean_difference']
-        # Relative cost threshold uses the comparator as the reference in either direction.
-        margin = .2*r['right_mean'] if r['hypothesis'] == 'P1' else 1.
-        direction = None
-        if p < .05 and abs(d) >= margin:
-            if r['ci95_low'] > 0:
-                direction = 'left_better'
-            elif r['ci95_high'] < 0:
-                direction = 'right_better'
-        r.update(p_holm=p, practical_margin=margin, candidate_direction=direction)
-    return results
+    return _adjust_family(results)
 
 
 def diversity_from_records(samples, reference):
