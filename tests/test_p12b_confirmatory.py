@@ -75,7 +75,8 @@ def test_invalid_designs(kind):
 def test_diversity_opportunity_and_duplicates():
     ref={i:dict(feasible=i!=4,mass=m,depth_mm=d) for i,(m,d) in enumerate([(100,200),(104,250),(105,220),(110,300),(99,400)])}
     r=diversity_from_records([0,1,4,3,2]*10,ref)
-    assert r==dict(distinct=3,depth_separated=2,reference_distinct=3,reference_depth_separated=2)
+    assert r==dict(distinct=3,depth_separated=2,reference_distinct=3,reference_depth_separated=2,
+                   depth_offset_from_optimum=1,reference_depth_offset_from_optimum=1)
     with pytest.raises(ValueError): diversity_from_records([0]*49,ref)
 
 
@@ -113,3 +114,15 @@ def test_bootstrap_batch_matches_original_rng_stream():
     lo, hi = np.quantile(per_context[draws].mean(axis=1), [.025, .975])
     got = paired_context_bootstrap(values, resamples=1000)
     assert got['ci95_low'] == lo and got['ci95_high'] == hi
+
+
+def test_depth_offset_uses_reference_optimum_even_when_absent():
+    ref = {i: dict(feasible=True, mass=m, depth_mm=h)
+           for i, m, h in [(1, 100, 550), (0, 100, 500), (2, 105, 555)]}
+    r = diversity_from_records([1, 2] * 25, ref)
+    assert r['reference_depth_separated'] == 3
+    assert r['reference_depth_offset_from_optimum'] == 2
+    assert r['depth_separated'] == 0 and r['depth_offset_from_optimum'] == 2
+    empty = diversity_from_records([0] * 50, {0: dict(feasible=False)})
+    assert empty['depth_offset_from_optimum'] is None
+    assert empty['reference_depth_offset_from_optimum'] == 0

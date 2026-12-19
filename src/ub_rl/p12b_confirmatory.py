@@ -162,7 +162,7 @@ def confirmatory_family(comparisons, *, selected_entry, expected_ids, historical
 def diversity_from_records(samples, reference):
     """Exactly 50 recorded draws; reference contains every section's checker result.
 
-    Return both registered counts and opportunity counts; never fabricate samples.
+    Keep the P12b partner count separate from the P9 optimum-relative count.
     """
     if len(samples) != 50 or not reference or any(i not in reference for i in samples):
         raise ValueError('requires 50 recorded samples and matching reference sections')
@@ -170,16 +170,22 @@ def diversity_from_records(samples, reference):
                 for i, r in reference.items() if r['feasible'] is True}
     if not feasible:
         return {'distinct': None, 'depth_separated': None, 'reference_distinct': 0,
-                'reference_depth_separated': 0}
+                'reference_depth_separated': 0, 'depth_offset_from_optimum': None,
+                'reference_depth_offset_from_optimum': 0}
     optimum = min(m for m, _ in feasible.values())
     if optimum <= 0:
         raise ValueError('invalid optimum mass')
     near = {i for i, (m, _) in feasible.items() if m <= 1.05*optimum}
     def separated(ids):
         return sum(any(abs(feasible[i][1]-feasible[j][1]) >= 50 for j in ids) for i in ids)
+    # P9 uses the first optimum in catalogue mass order, even if never drawn.
+    opt = min(feasible, key=lambda i: (feasible[i][0], i))
+    offsets = {i for i in near if abs(feasible[i][1] - feasible[opt][1]) >= 50}
     got = near.intersection(samples)
     return {'distinct': len(got), 'depth_separated': separated(got),
-            'reference_distinct': len(near), 'reference_depth_separated': separated(near)}
+            'reference_distinct': len(near), 'reference_depth_separated': separated(near),
+            'depth_offset_from_optimum': len(got & offsets),
+            'reference_depth_offset_from_optimum': len(offsets)}
 
 
 def amortization(components, learned, conventional, *, feasibility, mean_gap_pct):

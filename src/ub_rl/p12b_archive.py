@@ -64,6 +64,16 @@ def check_samples(folder, report, entry, seed):
                 <= row['reference_distinct'],
                 'diversity bounds',
             )
+            offset = row.get('depth_offset_from_optimum')
+            available = row.get('reference_depth_offset_from_optimum')
+            require(
+                type(offset) is int and type(available) is int
+                and 0 <= offset <= min(available, row['distinct'])
+                and available < row['reference_distinct']
+                and (not available or available + 1 <= row['reference_depth_separated'])
+                and row['distinct'] - offset <= row['reference_distinct'] - available,
+                'optimum-relative depth bounds',
+            )
             rows.append(row)
     require(not expected, 'missing opportunity')
     return rows
@@ -72,6 +82,8 @@ def check_samples(folder, report, entry, seed):
 def diversity_table(report, entry, seed, rows):
     values = [r['distinct'] for r in rows]
     depths = [r['depth_separated'] for r in rows if r['reference_depth_separated'] >= 2]
+    offsets = [r['depth_offset_from_optimum'] for r in rows
+               if r['reference_depth_offset_from_optimum'] >= 1]
     return dict(
         split=report['split'],
         entry=entry,
@@ -81,6 +93,8 @@ def diversity_table(report, entry, seed, rows):
         distribution=encode(Counter(values)).decode(),
         depth_eligible=len(depths),
         median_depth_count=median(depths) if depths else None,
+        optimum_offset_eligible=len(offsets),
+        median_depth_offset_from_optimum=median(offsets) if offsets else None,
         sample_calls=sum(r['calls'] for r in rows),
     )
 

@@ -20,19 +20,27 @@ def test_frequency_and_depth_denominator(tmp_path):
         reference_distinct=3,
         reference_depth_separated=2,
         depth_separated=2,
+        depth_offset_from_optimum=1,
+        reference_depth_offset_from_optimum=1,
         distinct=2,
         context_id='x',
     )
-    other = dict(row, context_id='y', depth_separated=0, reference_depth_separated=0)
+    other = dict(row, context_id='y', depth_offset_from_optimum=0,
+                 reference_depth_offset_from_optimum=0)
 
     def parse(rows):
         (tmp_path / 'samples.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in rows))
         return archive.check_samples(tmp_path, report, 'f1_r1', 0)
 
     summary = archive.diversity_table(report, 'f1_r1', 0, parse([row, other]))
-    assert summary['eligible'] == 2 and summary['depth_eligible'] == 1
+    assert summary['eligible'] == 2 and summary['depth_eligible'] == 2
+    assert summary['optimum_offset_eligible'] == 1
+    assert summary['median_depth_offset_from_optimum'] == 1
     assert summary['median_depth_count'] == 2 and json.loads(summary['distribution']) == {'2': 2}
     for bad in (
+        [row, dict(other, depth_offset_from_optimum=1)],
+        [row, dict(other, reference_depth_offset_from_optimum=3)],
+        [row, {k: v for k, v in other.items() if k != 'depth_offset_from_optimum'}],
         [row],
         [row, row],
         [row, dict(other, draws=49)],

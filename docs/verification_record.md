@@ -387,3 +387,9 @@ The local full regression at HEAD `e4f67dcf05bb9a865bb004ce7bf1b9241f5d51c1` com
 **Environment.** Python 3.12.16, NumPy 2.3.5, SciPy 1.17.0, PyTorch 2.16.0+cpu, openpyxl 3.1.5, pytest 9.2.0. OMP_NUM_THREADS and OPENBLAS_NUM_THREADS were 1 during regression. Existing warnings refer to the AnyIO pytest plugin and tensor-to-scalar conversion in agents.py. The baseline regression collected before this change reported 428 passed, 1 skipped and 1 expected failure. The later focused suite including archive tests reported 158 passed. These runs overlap.
 
 **Regression outcome.** VERIFIED — P10_FULL_V_ORDERING=1 python -m pytest -q -rxs reported 441 passed, 1 strict expected failure, 0 skipped and 2 warnings in 557.80 seconds. The expected failure is the existing A6 budget-20 mass-order GA comparison with random search on V in tests/test_baselines2.py. The optional full-V ordering test ran. tests/test_p12b_archive.py was added after collection and passed in the separate focused suite. The final tree collects 445 tests. The supplemental cost audit ran separately. Do not treat this as the WP-C release regression on an approved revision.
+
+### 2026-12-19 Windows validation comparison
+
+Operator-reported PASS from P1-HSS-Verify-V.py at 28bd07b on Windows with Python 3.12.12 and NumPy 2.3.5. All 91,000 validation feasibility flags matched the saved reference. The comparison covered 796 optima and 204 reference abstentions. Governing utilisations agreed to six decimal places.
+
+The P9 reference depth count reproduced successfully. Replacing the optimum comparison with the P12b partner definition changed the reference count on all 66 P4-eligible validation contexts. This comparison concerns reference opportunities only. It establishes neither policy performance nor T1 eligibility. See the 2026-12-19 proposal in p12b_decisions_20261218.md.

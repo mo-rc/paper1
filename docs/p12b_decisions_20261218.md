@@ -84,3 +84,12 @@ VERIFIED — the shared pilot plus tuning costs are 33,000 + 36,000 for F0 and F
 VERIFIED — scripts/audit_p14_domain.py reproduces the proposed domain by squaring positive ratios and comparing integer products. Of 710,325 geometric designs, 143,482 are Class 4. Of the 566,843 Class 1–3 designs, 112,130 fall outside the proposed unstiffened domain at assumed η = 1, leaving 454,713. The exclusions describe model coverage. No physical infeasibility or code compliance follows from this calculation.
 
 READ — docs/a4_proposal.md and docs/p14_plan.md. Before adopting A4, resolve applicable controlled standards and National Annexes, support details, bearing length, load introduction, shear-buckling applicability, same-station bending and shear including Class 3, and an independently validated critical moment model for lateral-torsional buckling. Keep the strict geometric boundary visible. Preserve unsupported, geometrically invalid and verified infeasible as separate outcomes. Require independent worked cases and P15 sign-off before any feasibility search or Stage 2 training. No professional certification is supplied here.
+
+### 2026-12-19 proposed clarification of depth reporting
+
+Keep the P4 distinct count, eligibility, temperature selection and inference unchanged. Report two descriptive counts for each set of 50 raw draws. Use distinct feasible sections within 5% of the optimum for both. Apply the same definitions to the complete reference set to determine opportunities before sampling.
+
+* P12b `depth_separated` counts sections with at least one other section in the set at least 50 mm away in depth. Both endpoints count. Report `median_depth_count` over P4 contexts with reference count ≥2 and give `depth_eligible`.
+* P9-compatible `depth_offset_from_optimum` counts sections at least 50 mm from the lightest feasible reference section, breaking mass ties by lowest catalogue index. The optimum need not be sampled. Report `median_depth_offset_from_optimum` over P4 contexts with reference offset count ≥1 and give `optimum_offset_eligible`.
+
+Include sampled zeros on eligible contexts. Leave the median undefined for an empty denominator. For example, with optimum depth 500 mm and two other qualifying depths of 550 and 555 mm, the reference counts are 3 and 2. Drawing only the latter two yields 0 and 2. Neither measure counts pairs. This proposal adds no hypothesis test or production authorization.
